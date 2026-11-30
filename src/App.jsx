@@ -76,6 +76,7 @@ function Painel({ user }) {
   const [q, setQ] = useState("");
   const [mes, setMes] = useState(hoje().slice(0, 7));
   const [gerandoRelatorio, setGerandoRelatorio] = useState("");
+  const [layoutRelatorio, setLayoutRelatorio] = useState("celular");
 
   const col = useMemo(() => collection(db, "users", user.uid, "servicos"), [user.uid]);
 
@@ -216,8 +217,8 @@ function Painel({ user }) {
     setGerandoRelatorio(formato);
     try {
       const filtros = { mes, busca: q.trim() };
-      if (formato === "excel") await gerarRelatorioExcel(lista, filtros);
-      else await gerarRelatorioPdf(lista, filtros);
+      if (formato === "excel") await gerarRelatorioExcel(lista, filtros, layoutRelatorio);
+      else await gerarRelatorioPdf(lista, filtros, layoutRelatorio);
     } catch (e) {
       setErro(`Não foi possível gerar o relatório: ${e.message || "erro inesperado"}`);
     } finally {
@@ -276,6 +277,13 @@ function Painel({ user }) {
           <input type="search" placeholder="Buscar por nome, CPF/CNPJ, rua ou telefone" aria-label="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />
           <input type="month" aria-label="Mês" value={mes} onChange={(e) => setMes(e.target.value)} />
           <button className="btn sec" type="button" onClick={() => setMes("")}>Ver todos os meses</button>
+          <div className="layout-picker">
+            <label htmlFor="layout-relatorio">Versão do PDF e Excel</label>
+            <select id="layout-relatorio" value={layoutRelatorio} onChange={(e) => setLayoutRelatorio(e.target.value)} disabled={Boolean(gerandoRelatorio)}>
+              <option value="celular">Celular</option>
+              <option value="desktop">Computador</option>
+            </select>
+          </div>
           <button className="btn sec" type="button" onClick={exportarTxt} disabled={!lista.length}>Baixar relatório (TXT)</button>
           <button className="btn sec" type="button" onClick={() => baixarRelatorio("excel")} disabled={!lista.length || Boolean(gerandoRelatorio)}>
             {gerandoRelatorio === "excel" ? "Gerando…" : "Baixar relatório (Excel)"}

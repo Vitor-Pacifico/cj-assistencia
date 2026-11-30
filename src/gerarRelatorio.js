@@ -78,12 +78,7 @@ function linhaRelatorio(item) {
   };
 }
 
-export async function gerarRelatorioExcel(itens, filtros) {
-  const [{ default: ExcelJS }, { saveAs }] = await Promise.all([
-    import("exceljs"),
-    import("file-saver"),
-  ]);
-  const wb = new ExcelJS.Workbook();
+function criarPlanilhaExcelDesktop(wb, itens, filtros, logoId) {
   const ws = wb.addWorksheet("Relatório de serviços", {
     pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
   });
@@ -91,29 +86,19 @@ export async function gerarRelatorioExcel(itens, filtros) {
   ws.views = [{ state: "frozen", ySplit: 6 }];
 
   for (let r = 1; r <= 4; r++) {
-    ws.getRow(r).height = 18;
+    ws.getRow(r).height = r === 1 ? 26 : 20;
     for (let c = 1; c <= COLUNAS.length; c++)
       ws.getCell(r, c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
   }
   ws.mergeCells("A1:C4");
   ws.mergeCells("D1:L4");
-  const { buffer } = await carregarLogo();
-  const logoId = wb.addImage({ buffer, extension: "png" });
   ws.addImage(logoId, { tl: { col: 0.1, row: 0.1 }, ext: { width: 150, height: 112 } });
 
   const titulo = ws.getCell("D1");
   titulo.value = `RELATÓRIO COMPLETO DE SERVIÇOS\nPeríodo: ${periodo(filtros.mes)}\n${busca(filtros)}`;
   titulo.font = { color: { argb: "FFFFFFFF" }, bold: true, size: 14 };
   titulo.alignment = { vertical: "middle", horizontal: "left", wrapText: true, indent: 1 };
-  ws.getRow(1).height = 26;
-  ws.getRow(2).height = 20;
-  ws.getRow(3).height = 20;
-  ws.getRow(4).height = 20;
-  ws.getRow(5).height = 18;
-  ws.mergeCells("A5:L5");
-  ws.getCell("A5").value = "Para visualizar no celular, abra a aba Celular.";
-  ws.getCell("A5").font = { color: { argb: "FF526477" }, italic: true, size: 9 };
-  ws.getCell("A5").alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  ws.getRow(5).height = 8;
 
   const cabecalho = ws.getRow(6);
   cabecalho.values = COLUNAS.map((coluna) => coluna.header);
@@ -160,29 +145,31 @@ export async function gerarRelatorioExcel(itens, filtros) {
   }
   ws.getCell(`L${linhaTotalNumero}`).numFmt = '"R$" #,##0.00';
   ws.autoFilter = { from: "A6", to: `L${Math.max(6, linhaTotalNumero - 1)}` };
+}
 
-  const wsCelular = wb.addWorksheet("Celular", {
+function criarPlanilhaExcelCelular(wb, itens, filtros) {
+  const ws = wb.addWorksheet("Celular", {
     pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
   });
-  wsCelular.columns = [{ width: 42 }];
-  wsCelular.views = [{ showGridLines: false }];
+  ws.columns = [{ width: 42 }];
+  ws.views = [{ showGridLines: false }];
 
-  const tituloCelular = wsCelular.addRow(["RELATÓRIO COMPLETO DE SERVIÇOS"]);
-  tituloCelular.height = 28;
-  tituloCelular.getCell(1).font = { bold: true, color: { argb: "FFFFFFFF" }, size: 14 };
-  tituloCelular.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
-  tituloCelular.getCell(1).alignment = { vertical: "middle", wrapText: true };
+  const titulo = ws.addRow(["RELATÓRIO COMPLETO DE SERVIÇOS"]);
+  titulo.height = 28;
+  titulo.getCell(1).font = { bold: true, color: { argb: "FFFFFFFF" }, size: 14 };
+  titulo.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
+  titulo.getCell(1).alignment = { vertical: "middle", wrapText: true };
 
-  const contextoCelular = wsCelular.addRow([`Período: ${periodo(filtros.mes)} | ${busca(filtros)}`]);
-  contextoCelular.height = 30;
-  contextoCelular.getCell(1).font = { color: { argb: "FF26384A" }, size: 10 };
-  contextoCelular.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEAF1F8" } };
-  contextoCelular.getCell(1).alignment = { vertical: "middle", wrapText: true };
-  wsCelular.addRow([]).height = 8;
+  const contexto = ws.addRow([`Período: ${periodo(filtros.mes)} | ${busca(filtros)}`]);
+  contexto.height = 30;
+  contexto.getCell(1).font = { color: { argb: "FF26384A" }, size: 10 };
+  contexto.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEAF1F8" } };
+  contexto.getCell(1).alignment = { vertical: "middle", wrapText: true };
+  ws.addRow([]).height = 8;
 
   itens.forEach((item, index) => {
     const dados = linhaRelatorio(item);
-    const cabecalhoServico = wsCelular.addRow([`SERVIÇO ${index + 1} — ${dados.data || "Sem data"}`]);
+    const cabecalhoServico = ws.addRow([`SERVIÇO ${index + 1} — ${dados.data || "Sem data"}`]);
     cabecalhoServico.height = 24;
     cabecalhoServico.getCell(1).font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
     cabecalhoServico.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL_SECAO } };
@@ -204,7 +191,7 @@ export async function gerarRelatorioExcel(itens, filtros) {
 
     campos.forEach(([rotulo, valor], campoIndex) => {
       const texto = `${rotulo}: ${valor || "—"}`;
-      const linha = wsCelular.addRow([texto]);
+      const linha = ws.addRow([texto]);
       linha.height = Math.max(22, Math.ceil(texto.length / 38) * 15);
       const celula = linha.getCell(1);
       celula.border = BORDAS;
@@ -214,10 +201,12 @@ export async function gerarRelatorioExcel(itens, filtros) {
         celula.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F7FA" } };
       if (rotulo === "Valor") celula.font = { bold: true, color: { argb: AZUL }, size: 11 };
     });
-    wsCelular.addRow([]).height = 8;
+    ws.addRow([]).height = 8;
   });
 
-  const totalCelular = wsCelular.addRow([
+  let total = 0;
+  itens.forEach((item) => { total += Number(item.vl) || 0; });
+  const totalCelular = ws.addRow([
     `TOTAL — ${itens.length} ${itens.length === 1 ? "serviço" : "serviços"}: ${formatarMoeda(total)}`,
   ]);
   totalCelular.height = 28;
@@ -225,14 +214,31 @@ export async function gerarRelatorioExcel(itens, filtros) {
   totalCelular.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
   totalCelular.getCell(1).alignment = { vertical: "middle", wrapText: true };
 
-  wb.views = [{ activeTab: 1 }];
+}
+
+export async function gerarRelatorioExcel(itens, filtros, layout) {
+  if (layout !== "desktop" && layout !== "celular")
+    throw new Error("Selecione uma versão válida do relatório.");
+
+  const [{ default: ExcelJS }, { saveAs }] = await Promise.all([
+    import("exceljs"),
+    import("file-saver"),
+  ]);
+  const wb = new ExcelJS.Workbook();
+
+  if (layout === "desktop") {
+    const { buffer } = await carregarLogo();
+    const logoId = wb.addImage({ buffer, extension: "png" });
+    criarPlanilhaExcelDesktop(wb, itens, filtros, logoId);
+  } else {
+    criarPlanilhaExcelCelular(wb, itens, filtros);
+  }
+
   const bufferXlsx = await wb.xlsx.writeBuffer();
   saveAs(new Blob([bufferXlsx], { type: TIPO_EXCEL }), nomeArquivo(filtros.mes, "xlsx"));
 }
 
-export async function gerarRelatorioPdf(itens, filtros) {
-  const { jsPDF } = await import("jspdf");
-  const { dataUrl } = await carregarLogo();
+function criarPdfCelular(jsPDF, itens, filtros, dataUrl) {
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a5" });
   const largura = pdf.internal.pageSize.getWidth();
   const alturaPagina = pdf.internal.pageSize.getHeight();
@@ -356,5 +362,127 @@ export async function gerarRelatorioPdf(itens, filtros) {
     pdf.setFontSize(7);
     pdf.text(`Página ${pagina} de ${paginas}`, largura - margem, alturaPagina - 4, { align: "right" });
   }
+  return pdf;
+}
+
+function criarPdfDesktop(jsPDF, itens, filtros, dataUrl) {
+  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const largura = pdf.internal.pageSize.getWidth();
+  const alturaPagina = pdf.internal.pageSize.getHeight();
+  const margem = 6;
+  const larguras = [17, 34, 30, 25, 18, 43, 28, 25, 43, 22];
+  const cabecalhos = ["Data", "Cliente", "CPF/CNPJ", "Telefone", "CEP", "Endereço", "Bairro", "Aparelho", "Serviço / detalhe", "Valor"];
+  const larguraConteudo = largura - margem * 2;
+  const alturaCabecalho = 8;
+  let y = 0;
+  let total = 0;
+
+  const desenharTopo = () => {
+    pdf.setFillColor(21, 38, 64);
+    pdf.rect(0, 0, largura, 32, "F");
+    pdf.addImage(dataUrl, "PNG", margem, 2, 32, 24);
+    pdf.setTextColor(255, 255, 255);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(13);
+    pdf.text("RELATÓRIO COMPLETO DE SERVIÇOS", 42, 10);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8);
+    pdf.text(`Período: ${periodo(filtros.mes)} | ${busca(filtros)}`, 42, 18);
+    pdf.setFontSize(7);
+    pdf.text(`${itens.length} ${itens.length === 1 ? "serviço" : "serviços"}`, largura - margem, 28, { align: "right" });
+
+    y = 36;
+    let x = margem;
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(6.5);
+    cabecalhos.forEach((texto, i) => {
+      pdf.setFillColor(43, 91, 132);
+      pdf.setDrawColor(187, 187, 187);
+      pdf.rect(x, y, larguras[i], alturaCabecalho, "FD");
+      pdf.setTextColor(255, 255, 255);
+      pdf.text(texto, x + 1, y + 5.2);
+      x += larguras[i];
+    });
+    y += alturaCabecalho;
+  };
+
+  if (larguras.reduce((soma, larguraColuna) => soma + larguraColuna, 0) > larguraConteudo)
+    throw new Error("As colunas do relatório excedem a largura da página.");
+  desenharTopo();
+
+  itens.forEach((item, index) => {
+    const dados = linhaRelatorio(item);
+    total += Number(item.vl) || 0;
+    const endereco = [dados.rua, dados.numero].filter(Boolean).join(", ");
+    const servico = [dados.servico, dados.detalhe].filter(Boolean).join(": ");
+    const valores = [
+      dados.data,
+      dados.nome,
+      dados.documento,
+      dados.telefone,
+      dados.cep,
+      endereco,
+      dados.bairro,
+      dados.aparelho,
+      servico,
+      formatarMoeda(item.vl),
+    ];
+    const linhas = valores.map((valor, i) => {
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(6.5);
+      return pdf.splitTextToSize(String(valor || ""), larguras[i] - 2);
+    });
+    const alturaLinha = Math.max(8, ...linhas.map((celula) => celula.length * 3 + 3));
+    if (y + alturaLinha > alturaPagina - 14) {
+      pdf.addPage("a4", "landscape");
+      desenharTopo();
+    }
+
+    let x = margem;
+    linhas.forEach((texto, i) => {
+      pdf.setDrawColor(187, 187, 187);
+      pdf.setFillColor(index % 2 === 1 ? 244 : 255, index % 2 === 1 ? 247 : 255, index % 2 === 1 ? 250 : 255);
+      pdf.rect(x, y, larguras[i], alturaLinha, "FD");
+      pdf.setTextColor(20, 32, 43);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(6.5);
+      pdf.text(texto, x + 1, y + 3.5);
+      x += larguras[i];
+    });
+    y += alturaLinha;
+  });
+
+  if (y + 10 > alturaPagina - 8) {
+    pdf.addPage("a4", "landscape");
+    desenharTopo();
+  }
+  pdf.setFillColor(21, 38, 64);
+  pdf.rect(margem, y, larguraConteudo, 9, "F");
+  pdf.setTextColor(255, 255, 255);
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(8);
+  pdf.text(`TOTAL — ${itens.length} ${itens.length === 1 ? "serviço" : "serviços"}`, margem + 2, y + 6);
+  pdf.text(formatarMoeda(total), largura - margem - 2, y + 6, { align: "right" });
+
+  const paginas = pdf.internal.getNumberOfPages();
+  for (let pagina = 1; pagina <= paginas; pagina++) {
+    pdf.setPage(pagina);
+    pdf.setTextColor(90, 100, 110);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(7);
+    pdf.text(`Página ${pagina} de ${paginas}`, largura - margem, alturaPagina - 4, { align: "right" });
+  }
+  return pdf;
+}
+
+export async function gerarRelatorioPdf(itens, filtros, layout) {
+  if (layout !== "desktop" && layout !== "celular")
+    throw new Error("Selecione uma versão válida do relatório.");
+
+  const { jsPDF } = await import("jspdf");
+  const { dataUrl } = await carregarLogo();
+  const pdf = layout === "desktop"
+    ? criarPdfDesktop(jsPDF, itens, filtros, dataUrl)
+    : criarPdfCelular(jsPDF, itens, filtros, dataUrl);
   pdf.save(nomeArquivo(filtros.mes, "pdf"));
 }
