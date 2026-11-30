@@ -225,6 +225,7 @@ export async function gerarRelatorioExcel(itens, filtros) {
   totalCelular.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
   totalCelular.getCell(1).alignment = { vertical: "middle", wrapText: true };
 
+  wb.views = [{ activeTab: 1 }];
   const bufferXlsx = await wb.xlsx.writeBuffer();
   saveAs(new Blob([bufferXlsx], { type: TIPO_EXCEL }), nomeArquivo(filtros.mes, "xlsx"));
 }
