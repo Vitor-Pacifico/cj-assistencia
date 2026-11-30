@@ -3,7 +3,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebas
 import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { brl, dg, fdata, hoje, mCep, mDocumento, mTel, mVal } from "./utils";
-import { dadosOrdemServico, gerarOSExcel, gerarOSPdf } from "./gerarOS";
+import { gerarRelatorioExcel, gerarRelatorioPdf } from "./gerarRelatorio";
 
 const SERVICOS = [
   "Troca de motor",
@@ -75,7 +75,7 @@ function Painel({ user }) {
   const [erro, setErro] = useState("");
   const [q, setQ] = useState("");
   const [mes, setMes] = useState(hoje().slice(0, 7));
-  const [baixandoId, setBaixandoId] = useState(null);
+  const [gerandoRelatorio, setGerandoRelatorio] = useState("");
 
   const col = useMemo(() => collection(db, "users", user.uid, "servicos"), [user.uid]);
 
@@ -211,18 +211,17 @@ function Painel({ user }) {
     URL.revokeObjectURL(link.href);
   }
 
-  async function baixarOrdem(item, formato) {
+  async function baixarRelatorio(formato) {
     setErro("");
-    setBaixandoId(item.id);
+    setGerandoRelatorio(formato);
     try {
-      const documentoTipo = dg(item.cpf).length > 11 ? "CNPJ" : "CPF";
-      const ordem = dadosOrdemServico(item, documentoTipo);
-      if (formato === "excel") await gerarOSExcel(ordem);
-      else await gerarOSPdf(ordem);
+      const filtros = { mes, busca: q.trim() };
+      if (formato === "excel") await gerarRelatorioExcel(lista, filtros);
+      else await gerarRelatorioPdf(lista, filtros);
     } catch (e) {
-      setErro(`Não foi possível gerar a ordem de serviço: ${e.message || "erro inesperado"}`);
+      setErro(`Não foi possível gerar o relatório: ${e.message || "erro inesperado"}`);
     } finally {
-      setBaixandoId(null);
+      setGerandoRelatorio("");
     }
   }
 
@@ -278,6 +277,12 @@ function Painel({ user }) {
           <input type="month" aria-label="Mês" value={mes} onChange={(e) => setMes(e.target.value)} />
           <button className="btn sec" type="button" onClick={() => setMes("")}>Ver todos os meses</button>
           <button className="btn sec" type="button" onClick={exportarTxt} disabled={!lista.length}>Baixar relatório (TXT)</button>
+          <button className="btn sec" type="button" onClick={() => baixarRelatorio("excel")} disabled={!lista.length || Boolean(gerandoRelatorio)}>
+            {gerandoRelatorio === "excel" ? "Gerando…" : "Baixar relatório (Excel)"}
+          </button>
+          <button className="btn sec" type="button" onClick={() => baixarRelatorio("pdf")} disabled={!lista.length || Boolean(gerandoRelatorio)}>
+            {gerandoRelatorio === "pdf" ? "Gerando…" : "Baixar relatório (PDF)"}
+          </button>
         </div>
 
         {!lista.length && <div className="empty">{itens.length ? "Nenhum serviço encontrado neste filtro." : "Nenhum serviço registrado ainda."}</div>}
@@ -295,12 +300,6 @@ function Painel({ user }) {
               {contato && <div className="meta">{contato}</div>}
               <div className="row" style={{ marginTop: 10 }}>
                 {dg(x.tel).length >= 10 && <a className="btn wa sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/55${dg(x.tel)}`}>WhatsApp</a>}
-                <button className="btn sec sm" disabled={baixandoId === x.id} onClick={() => baixarOrdem(x, "excel")}>
-                  {baixandoId === x.id ? "Gerando…" : "Baixar OS (Excel)"}
-                </button>
-                <button className="btn sec sm" disabled={baixandoId === x.id} onClick={() => baixarOrdem(x, "pdf")}>
-                  {baixandoId === x.id ? "Gerando…" : "Baixar OS (PDF)"}
-                </button>
                 <button className="btn sec sm" onClick={() => editar(x)}>Editar</button>
                 {delId === x.id ? (
                   <>
