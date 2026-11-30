@@ -253,7 +253,7 @@ export async function gerarRelatorioPdf(itens, filtros) {
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(8);
   pdf.text(`TOTAL — ${itens.length} ${itens.length === 1 ? "serviço" : "serviços"}`, margem + 2, y + 6);
-  pdf.text(total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), largura - margem - 2, y + 6, { align: "right" });
+  pdf.text((total / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), largura - margem - 2, y + 6, { align: "right" });
 
   const paginas = pdf.internal.getNumberOfPages();
   for (let pagina = 1; pagina <= paginas; pagina++) {
