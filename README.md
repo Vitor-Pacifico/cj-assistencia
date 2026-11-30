@@ -23,5 +23,9 @@ npm run dev
 3. Em **Environment Variables**, cadastrar as 4 variáveis `VITE_FIREBASE_*` do `.env`.
 4. Deploy. Depois, em **Firebase > Authentication > Settings > Authorized domains**, adicionar o domínio da Vercel (ex.: `cj-assistencia.vercel.app`).
 
-## Dica para o celular do seu pai
+## Relatórios
+- **Baixar relatório (TXT)** exporta os serviços que correspondem aos filtros de mês e busca.
+- Em cada serviço, **Baixar OS (Excel)** e **Baixar OS (PDF)** geram uma ordem individual com os dados do cliente, aparelho, serviço e valor.
+
+## Dica para o celular
 Abrir o site no Chrome > menu ⋮ > **Adicionar à tela inicial**.
