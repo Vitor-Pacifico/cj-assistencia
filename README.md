@@ -25,7 +25,8 @@ npm run dev
 
 ## Relatórios
 - **Baixar relatório (TXT)** exporta os serviços que correspondem aos filtros de mês e busca.
-- **Baixar relatório (Excel)** e **Baixar relatório (PDF)** exportam todos os serviços que correspondem aos filtros aplicados, incluindo dados do cliente, aparelho, serviço e total.
+- **Baixar relatório (Excel)** exporta os serviços filtrados em uma aba tabular para computador e em uma aba vertical chamada **Celular**.
+- **Baixar relatório (PDF)** gera páginas verticais em formato A5, com cada serviço em um bloco fácil de ler no telefone.
 
 ## Dica para o celular
 Abrir o site no Chrome > menu ⋮ > **Adicionar à tela inicial**.
