@@ -3,6 +3,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebas
 import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { brl, dg, fdata, hoje, mCep, mDocumento, mTel, mVal } from "./utils";
+import { dadosOrdemServico, gerarOSExcel, gerarOSPdf } from "./gerarOS";
 
 const SERVICOS = [
   "Troca de motor",
@@ -49,6 +50,9 @@ function Login() {
 
   return (
     <div className="wrap">
+      <header className="brand-header">
+        <img src="/logo.png" alt="CJ Assistência Técnica" className="header-logo" />
+      </header>
       <h1>CJ Assistência</h1>
       <p className="sub">Entre para ver e registrar os serviços.</p>
       <form className="card" onSubmit={entrar}>
@@ -71,6 +75,7 @@ function Painel({ user }) {
   const [erro, setErro] = useState("");
   const [q, setQ] = useState("");
   const [mes, setMes] = useState(hoje().slice(0, 7));
+  const [baixandoId, setBaixandoId] = useState(null);
 
   const col = useMemo(() => collection(db, "users", user.uid, "servicos"), [user.uid]);
 
@@ -170,7 +175,7 @@ function Painel({ user }) {
 
   const total = lista.reduce((s, x) => s + x.vl, 0);
 
-  function exportar() {
+  function exportarTxt() {
     const [a, m] = mes ? mes.split("-") : [];
     const periodo = mes ? `${m}/${a}` : "todos os períodos";
     const moeda = (c) => brl(c).replace(/\u00a0/g, " ");
@@ -206,15 +211,28 @@ function Painel({ user }) {
     URL.revokeObjectURL(link.href);
   }
 
+  async function baixarOrdem(item, formato) {
+    setErro("");
+    setBaixandoId(item.id);
+    try {
+      const documentoTipo = dg(item.cpf).length > 11 ? "CNPJ" : "CPF";
+      const ordem = dadosOrdemServico(item, documentoTipo);
+      if (formato === "excel") await gerarOSExcel(ordem);
+      else await gerarOSPdf(ordem);
+    } catch (e) {
+      setErro(`Não foi possível gerar a ordem de serviço: ${e.message || "erro inesperado"}`);
+    } finally {
+      setBaixandoId(null);
+    }
+  }
+
   return (
     <div className="wrap">
-      <div className="head">
-        <div>
-          <h1>CJ Assistência</h1>
-          <p className="sub">Registro de serviços: máquina de lavar e geladeira</p>
-        </div>
+      <header className="brand-header">
+        <img src="/logo.png" alt="CJ Assistência Técnica" className="header-logo" />
         <button className="btn sec sm" onClick={() => signOut(auth)}>Sair</button>
-      </div>
+      </header>
+      <p className="sub">Registro de serviços: máquina de lavar e geladeira</p>
 
       <form className="card" onSubmit={salvar} autoComplete="off" noValidate>
         <h2>{editId ? "Editar serviço" : "Novo serviço"}</h2>
@@ -259,7 +277,7 @@ function Painel({ user }) {
           <input type="search" placeholder="Buscar por nome, CPF/CNPJ, rua ou telefone" aria-label="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />
           <input type="month" aria-label="Mês" value={mes} onChange={(e) => setMes(e.target.value)} />
           <button className="btn sec" type="button" onClick={() => setMes("")}>Ver todos os meses</button>
-          <button className="btn sec" type="button" onClick={exportar} disabled={!lista.length}>Baixar relatório (TXT)</button>
+          <button className="btn sec" type="button" onClick={exportarTxt} disabled={!lista.length}>Baixar relatório (TXT)</button>
         </div>
 
         {!lista.length && <div className="empty">{itens.length ? "Nenhum serviço encontrado neste filtro." : "Nenhum serviço registrado ainda."}</div>}
@@ -277,6 +295,12 @@ function Painel({ user }) {
               {contato && <div className="meta">{contato}</div>}
               <div className="row" style={{ marginTop: 10 }}>
                 {dg(x.tel).length >= 10 && <a className="btn wa sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/55${dg(x.tel)}`}>WhatsApp</a>}
+                <button className="btn sec sm" disabled={baixandoId === x.id} onClick={() => baixarOrdem(x, "excel")}>
+                  {baixandoId === x.id ? "Gerando…" : "Baixar OS (Excel)"}
+                </button>
+                <button className="btn sec sm" disabled={baixandoId === x.id} onClick={() => baixarOrdem(x, "pdf")}>
+                  {baixandoId === x.id ? "Gerando…" : "Baixar OS (PDF)"}
+                </button>
                 <button className="btn sec sm" onClick={() => editar(x)}>Editar</button>
                 {delId === x.id ? (
                   <>
