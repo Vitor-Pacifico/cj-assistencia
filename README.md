@@ -25,8 +25,12 @@ npm run dev
 
 ## Relatórios
 - **Baixar relatório (TXT)** exporta os serviços que correspondem aos filtros de mês e busca.
-- **Baixar relatório (Excel)** exporta os serviços filtrados em uma aba tabular para computador e em uma aba vertical chamada **Celular**.
-- **Baixar relatório (PDF)** gera páginas verticais em formato A5, com cada serviço em um bloco fácil de ler no telefone.
+- O seletor **Versão do PDF e Excel** controla o layout dos dois downloads:
+  - **Celular**: Excel em formato vertical e PDF A5 com cada serviço em um bloco.
+  - **Computador**: Excel em tabela e PDF A4 horizontal.
+- Ambos os formatos incluem os serviços filtrados pelo mês e pela busca.
+
+No cabeçalho do site, a logo fica alinhada à esquerda e é dimensionada para telas menores.
 
 ## Dica para o celular
 Abrir o site no Chrome > menu ⋮ > **Adicionar à tela inicial**.
