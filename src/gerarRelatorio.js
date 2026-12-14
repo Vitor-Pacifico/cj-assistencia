@@ -50,6 +50,17 @@ function nomeArquivo(mes, extensao) {
   return `relatorio-servicos-${mes || "todos"}.${extensao}`;
 }
 
+function nomeArquivoOrdem(item, extensao) {
+  const nome = (item.nome || "cliente")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .toLowerCase();
+  const identificador = item.dt || (item.id ? item.id.slice(-6) : "servico");
+  return `ordem-servico-${nome || "cliente"}-${identificador}.${extensao}`;
+}
+
 function formatarMoeda(valorEmCentavos) {
   return ((Number(valorEmCentavos) || 0) / 100).toLocaleString("pt-BR", {
     style: "currency",
@@ -485,4 +496,254 @@ export async function gerarRelatorioPdf(itens, filtros, layout) {
     ? criarPdfDesktop(jsPDF, itens, filtros, dataUrl)
     : criarPdfCelular(jsPDF, itens, filtros, dataUrl);
   pdf.save(nomeArquivo(filtros.mes, "pdf"));
+}
+
+function camposOrdem(item) {
+  const dados = linhaRelatorio(item);
+  const endereco = [dados.rua, dados.numero].filter(Boolean).join(", ");
+  const servico = [dados.servico, dados.detalhe].filter(Boolean).join(": ");
+  return [
+    ["Nome do cliente", dados.nome],
+    [dados.documento.startsWith("CNPJ") ? "CNPJ" : "CPF", dados.documento.replace(/^(CPF|CNPJ)\s*/, "")],
+    ["Telefone", dados.telefone],
+    ["CEP", dados.cep],
+    ["Rua / número", endereco],
+    ["Bairro", dados.bairro],
+    ["Aparelho", dados.aparelho],
+    ["Serviço", servico],
+    ["Data do serviço", dados.data],
+    ["Valor total", formatarMoeda(item.vl)],
+  ];
+}
+
+function criarOrdemExcelDesktop(wb, item, logoId) {
+  const ws = wb.addWorksheet("Ordem de serviço", {
+    pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 1 },
+  });
+  ws.columns = [{ width: 22 }, { width: 28 }, { width: 10 }, { width: 20 }, { width: 22 }];
+
+  ws.mergeCells("A1:B5");
+  ws.mergeCells("C1:E5");
+  for (let row = 1; row <= 5; row++) {
+    ws.getRow(row).height = 22;
+    for (let column = 1; column <= 5; column++)
+      ws.getCell(row, column).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
+  }
+  ws.addImage(logoId, { tl: { col: 0.1, row: 0.1 }, ext: { width: 145, height: 110 } });
+  const titulo = ws.getCell("C1");
+  titulo.value = `ORDEM DE SERVIÇO\nData: ${fdata(item.dt || "")}`;
+  titulo.font = { color: { argb: "FFFFFFFF" }, bold: true, size: 14 };
+  titulo.alignment = { vertical: "middle", horizontal: "right", wrapText: true };
+
+  const secao = (row, label) => {
+    ws.mergeCells(`A${row}:E${row}`);
+    const cell = ws.getCell(`A${row}`);
+    cell.value = label;
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL_SECAO } };
+    cell.alignment = { vertical: "middle", indent: 1 };
+    ws.getRow(row).height = 22;
+  };
+  const campo = (row, label, value) => {
+    ws.mergeCells(`B${row}:E${row}`);
+    ws.getCell(`A${row}`).value = label;
+    ws.getCell(`A${row}`).font = { bold: true };
+    ws.getCell(`A${row}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEAF1F8" } };
+    ws.getCell(`B${row}`).value = value || "";
+    for (let column = 1; column <= 5; column++) {
+      ws.getCell(row, column).border = BORDAS;
+      ws.getCell(row, column).alignment = { vertical: "middle", wrapText: true };
+    }
+    ws.getRow(row).height = label === "Serviço" ? 36 : 24;
+  };
+
+  secao(7, "1. DADOS DO CLIENTE");
+  camposOrdem(item).slice(0, 6).forEach(([label, value], index) => campo(8 + index, label, value));
+  secao(15, "2. APARELHO E SERVIÇO");
+  campo(16, "Aparelho", camposOrdem(item)[6][1]);
+  campo(17, "Serviço", camposOrdem(item)[7][1]);
+  secao(19, "3. DATA E VALOR");
+  campo(20, "Data do serviço", camposOrdem(item)[8][1]);
+  campo(21, "Valor total", camposOrdem(item)[9][1]);
+  ws.getCell("B21").font = { bold: true, size: 12 };
+
+  ws.mergeCells("A25:B25");
+  ws.mergeCells("D25:E25");
+  ws.getCell("A25").value = "______________________________\nCJ Assistência Técnica";
+  ws.getCell("D25").value = "______________________________\nCliente / responsável";
+  ["A25", "D25"].forEach((address) => {
+    ws.getCell(address).alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+  });
+  ws.getRow(25).height = 38;
+  return ws;
+}
+
+function criarOrdemExcelCelular(wb, item, logoId) {
+  const ws = wb.addWorksheet("Ordem - celular", {
+    pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 1 },
+  });
+  ws.columns = [{ width: 42 }];
+  ws.views = [{ showGridLines: false }];
+  ws.mergeCells("A1:A4");
+  for (let row = 1; row <= 4; row++) {
+    ws.getRow(row).height = 24;
+    ws.getCell(row, 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
+  }
+  ws.addImage(logoId, { tl: { col: 0.03, row: 0.03 }, ext: { width: 100, height: 76 } });
+  const titulo = ws.addRow([`ORDEM DE SERVIÇO\n${item.nome || "Cliente"}\nData: ${fdata(item.dt || "")}`]).getCell(1);
+  titulo.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 12 };
+  titulo.fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
+  titulo.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  ws.getRow(5).height = 54;
+  ws.addRow([]).height = 8;
+
+  const campos = camposOrdem(item);
+  const secao = (label) => {
+    const row = ws.addRow([label]);
+    row.height = 24;
+    row.getCell(1).font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+    row.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL_SECAO } };
+    row.getCell(1).alignment = { vertical: "middle", wrapText: true };
+  };
+  const campo = ([label, value], index) => {
+    const text = `${label}: ${value || "—"}`;
+    const row = ws.addRow([text]);
+    row.height = Math.max(24, Math.ceil(text.length / 38) * 16);
+    const cell = row.getCell(1);
+    cell.border = BORDAS;
+    cell.alignment = { vertical: "middle", wrapText: true, indent: 1 };
+    cell.font = { color: { argb: "FF14202B" }, size: 11 };
+    if (index % 2) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF4F7FA" } };
+    if (label === "Valor total") cell.font = { bold: true, color: { argb: AZUL }, size: 12 };
+  };
+
+  secao("1. DADOS DO CLIENTE");
+  campos.slice(0, 6).forEach(campo);
+  secao("2. APARELHO E SERVIÇO");
+  campos.slice(6, 8).forEach(campo);
+  secao("3. DATA E VALOR");
+  campos.slice(8).forEach(campo);
+  ws.addRow([]).height = 24;
+  const assinatura = ws.addRow(["______________________________\nCJ Assistência Técnica"]);
+  assinatura.height = 38;
+  assinatura.getCell(1).alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+  const cliente = ws.addRow(["______________________________\nCliente / responsável"]);
+  cliente.height = 38;
+  cliente.getCell(1).alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+  return ws;
+}
+
+export async function gerarOrdemServicoExcel(item, layout) {
+  if (layout !== "desktop" && layout !== "celular")
+    throw new Error("Selecione uma versão válida da ordem de serviço.");
+
+  const [{ default: ExcelJS }, { saveAs }, { buffer }] = await Promise.all([
+    import("exceljs"),
+    import("file-saver"),
+    carregarLogo(),
+  ]);
+  const wb = new ExcelJS.Workbook();
+  const logoId = wb.addImage({ buffer, extension: "png" });
+  if (layout === "desktop") criarOrdemExcelDesktop(wb, item, logoId);
+  else criarOrdemExcelCelular(wb, item, logoId);
+
+  const contents = await wb.xlsx.writeBuffer();
+  saveAs(new Blob([contents], { type: TIPO_EXCEL }), nomeArquivoOrdem(item, "xlsx"));
+}
+
+function criarOrdemPdf(jsPDF, item, layout, dataUrl) {
+  const pdf = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: layout === "celular" ? "a5" : "a4",
+  });
+  const largura = pdf.internal.pageSize.getWidth();
+  const altura = pdf.internal.pageSize.getHeight();
+  const margem = layout === "celular" ? 9 : 18;
+  const larguraConteudo = largura - margem * 2;
+  const tamanhoFonte = layout === "celular" ? 10 : 12;
+  const alturaCampo = layout === "celular" ? 8 : 10;
+  let y = 0;
+
+  const topo = () => {
+    const alturaTopo = layout === "celular" ? 30 : 42;
+    pdf.setFillColor(21, 38, 64);
+    pdf.rect(0, 0, largura, alturaTopo, "F");
+    pdf.addImage(dataUrl, "PNG", margem, 3, layout === "celular" ? 27 : 36, layout === "celular" ? 21 : 28);
+    pdf.setTextColor(255, 255, 255);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(layout === "celular" ? 10 : 15);
+    pdf.text("ORDEM DE SERVIÇO", margem + (layout === "celular" ? 32 : 43), 10);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(layout === "celular" ? 8 : 10);
+    pdf.text(fdata(item.dt || ""), margem + (layout === "celular" ? 32 : 43), 18);
+    y = alturaTopo + (layout === "celular" ? 6 : 10);
+  };
+  const secao = (label) => {
+    const alturaSecao = layout === "celular" ? 9 : 11;
+    if (y + alturaSecao + alturaCampo > altura - margem - 20) {
+      pdf.addPage(layout === "celular" ? "a5" : "a4", "portrait");
+      topo();
+    }
+    pdf.setFillColor(43, 91, 132);
+    pdf.rect(margem, y, larguraConteudo, alturaSecao, "F");
+    pdf.setTextColor(255, 255, 255);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(layout === "celular" ? 9 : 11);
+    pdf.text(label, margem + 2, y + (layout === "celular" ? 6 : 7.5));
+    y += layout === "celular" ? 11 : 14;
+  };
+  const campo = (label, value, index) => {
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(tamanhoFonte);
+    const text = `${label}: ${value || "—"}`;
+    const lines = pdf.splitTextToSize(text, larguraConteudo - 6);
+    const height = Math.max(alturaCampo, lines.length * (layout === "celular" ? 4.5 : 5) + 3);
+    if (y + height > altura - margem - 20) {
+      pdf.addPage(layout === "celular" ? "a5" : "a4", "portrait");
+      topo();
+    }
+    pdf.setDrawColor(187, 187, 187);
+    pdf.setFillColor(index % 2 ? 244 : 255, index % 2 ? 247 : 255, index % 2 ? 250 : 255);
+    pdf.rect(margem, y, larguraConteudo, height, "FD");
+    pdf.setTextColor(20, 32, 43);
+    pdf.text(lines, margem + 3, y + (layout === "celular" ? 5.5 : 6.5));
+    y += height;
+  };
+
+  topo();
+  secao("1. DADOS DO CLIENTE");
+  camposOrdem(item).slice(0, 6).forEach(([label, value], index) => campo(label, value, index));
+  secao("2. APARELHO E SERVIÇO");
+  camposOrdem(item).slice(6, 8).forEach(([label, value], index) => campo(label, value, index + 6));
+  secao("3. DATA E VALOR");
+  camposOrdem(item).slice(8).forEach(([label, value], index) => campo(label, value, index + 8));
+
+  const assinaturaAltura = layout === "celular" ? 18 : 24;
+  if (y + assinaturaAltura + margem > altura) {
+    pdf.addPage(layout === "celular" ? "a5" : "a4", "portrait");
+    topo();
+  }
+  y += layout === "celular" ? 12 : 20;
+  pdf.setTextColor(20, 32, 43);
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(layout === "celular" ? 8 : 10);
+  const meio = largura / 2;
+  pdf.line(margem, y, meio - 5, y);
+  pdf.line(meio + 5, y, largura - margem, y);
+  pdf.text("CJ Assistência Técnica", (margem + meio - 5) / 2, y + 5, { align: "center" });
+  pdf.text("Cliente / responsável", (meio + 5 + largura - margem) / 2, y + 5, { align: "center" });
+  return pdf;
+}
+
+export async function gerarOrdemServicoPdf(item, layout) {
+  if (layout !== "desktop" && layout !== "celular")
+    throw new Error("Selecione uma versão válida da ordem de serviço.");
+
+  const [{ jsPDF }, { dataUrl }] = await Promise.all([
+    import("jspdf"),
+    carregarLogo(),
+  ]);
+  const pdf = criarOrdemPdf(jsPDF, item, layout, dataUrl);
+  pdf.save(nomeArquivoOrdem(item, "pdf"));
 }

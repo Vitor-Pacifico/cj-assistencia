@@ -3,7 +3,12 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebas
 import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { brl, dg, fdata, hoje, mCep, mDocumento, mTel, mVal } from "./utils";
-import { gerarRelatorioExcel, gerarRelatorioPdf } from "./gerarRelatorio";
+import {
+  gerarOrdemServicoExcel,
+  gerarOrdemServicoPdf,
+  gerarRelatorioExcel,
+  gerarRelatorioPdf,
+} from "./gerarRelatorio";
 
 const SERVICOS = [
   "Troca de motor",
@@ -77,6 +82,7 @@ function Painel({ user }) {
   const [mes, setMes] = useState(hoje().slice(0, 7));
   const [gerandoRelatorio, setGerandoRelatorio] = useState("");
   const [layoutRelatorio, setLayoutRelatorio] = useState("celular");
+  const [gerandoOrdem, setGerandoOrdem] = useState("");
 
   const col = useMemo(() => collection(db, "users", user.uid, "servicos"), [user.uid]);
 
@@ -226,6 +232,20 @@ function Painel({ user }) {
     }
   }
 
+  async function baixarOrdem(item, formato) {
+    const chave = `${item.id}-${formato}`;
+    setErro("");
+    setGerandoOrdem(chave);
+    try {
+      if (formato === "excel") await gerarOrdemServicoExcel(item, layoutRelatorio);
+      else await gerarOrdemServicoPdf(item, layoutRelatorio);
+    } catch (e) {
+      setErro(`Não foi possível gerar a ordem de serviço: ${e.message || "erro inesperado"}`);
+    } finally {
+      setGerandoOrdem("");
+    }
+  }
+
   return (
     <div className="wrap">
       <header className="brand-header">
@@ -278,8 +298,8 @@ function Painel({ user }) {
           <input type="month" aria-label="Mês" value={mes} onChange={(e) => setMes(e.target.value)} />
           <button className="btn sec" type="button" onClick={() => setMes("")}>Ver todos os meses</button>
           <div className="layout-picker">
-            <label htmlFor="layout-relatorio">Versão do PDF e Excel</label>
-            <select id="layout-relatorio" value={layoutRelatorio} onChange={(e) => setLayoutRelatorio(e.target.value)} disabled={Boolean(gerandoRelatorio)}>
+            <label htmlFor="layout-relatorio">Layout dos arquivos PDF e Excel</label>
+            <select id="layout-relatorio" value={layoutRelatorio} onChange={(e) => setLayoutRelatorio(e.target.value)} disabled={Boolean(gerandoRelatorio || gerandoOrdem)}>
               <option value="celular">Celular</option>
               <option value="desktop">Computador</option>
             </select>
@@ -307,6 +327,24 @@ function Painel({ user }) {
               {end && <div className="meta">{end}</div>}
               {contato && <div className="meta">{contato}</div>}
               <div className="row" style={{ marginTop: 10 }}>
+                <button
+                  className="btn sec sm"
+                  type="button"
+                  aria-label={`Baixar ordem de serviço em PDF para ${x.nome}`}
+                  onClick={() => baixarOrdem(x, "pdf")}
+                  disabled={Boolean(gerandoOrdem)}
+                >
+                  {gerandoOrdem === `${x.id}-pdf` ? "Gerando PDF…" : "Ordem PDF"}
+                </button>
+                <button
+                  className="btn sec sm"
+                  type="button"
+                  aria-label={`Baixar ordem de serviço em Excel para ${x.nome}`}
+                  onClick={() => baixarOrdem(x, "excel")}
+                  disabled={Boolean(gerandoOrdem)}
+                >
+                  {gerandoOrdem === `${x.id}-excel` ? "Gerando Excel…" : "Ordem Excel"}
+                </button>
                 {dg(x.tel).length >= 10 && <a className="btn wa sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/55${dg(x.tel)}`}>WhatsApp</a>}
                 <button className="btn sec sm" onClick={() => editar(x)}>Editar</button>
                 {delId === x.id ? (
