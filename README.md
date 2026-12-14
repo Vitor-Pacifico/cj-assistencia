@@ -30,6 +30,7 @@ npm run dev
   - Para ordens individuais, **Celular** usa formatos verticais; **Computador** usa um formulário Excel e PDF A4 retrato.
 - O relatório geral inclui os serviços filtrados pelo mês e pela busca.
 - Cada serviço na lista também tem ações **Ordem PDF** e **Ordem Excel**, que baixam somente a ordem daquele cliente. Elas usam o layout selecionado e incluem os dados do cliente, aparelho, serviço, data, valor e espaços para assinatura.
+- **Compartilhar PDF** tenta abrir o menu nativo de compartilhamento do aparelho. Se o navegador não aceitar compartilhar arquivos, baixa o PDF e informa que ele pode ser compartilhado pelo gerenciador de arquivos.
 
 No cabeçalho do site, a logo fica alinhada à esquerda e é dimensionada para telas menores.
 
