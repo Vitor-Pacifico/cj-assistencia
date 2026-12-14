@@ -2,6 +2,8 @@
 
 Registro de serviços (máquina de lavar e geladeira). React + Vite + Firebase, plano gratuito.
 
+Proprietário e responsável pelo projeto: Vitor.
+
 ## 1. Firebase (console.firebase.google.com)
 1. Criar um projeto (pode desativar o Google Analytics).
 2. **Authentication > Sign-in method**: ativar **E-mail/senha**.
