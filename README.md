@@ -25,10 +25,11 @@ npm run dev
 
 ## Relatórios
 - **Baixar relatório (TXT)** exporta os serviços que correspondem aos filtros de mês e busca.
-- O seletor **Versão do PDF e Excel** controla o layout dos dois downloads:
-  - **Celular**: Excel em formato vertical e PDF A5 com cada serviço em um bloco.
-  - **Computador**: Excel em tabela e PDF A4 horizontal.
-- Ambos os formatos incluem os serviços filtrados pelo mês e pela busca.
+- O seletor **Layout dos arquivos PDF e Excel** controla o layout dos relatórios e das ordens individuais:
+  - Para o relatório geral, **Celular** usa Excel vertical e PDF A5 em blocos; **Computador** usa Excel tabular e PDF A4 horizontal.
+  - Para ordens individuais, **Celular** usa formatos verticais; **Computador** usa um formulário Excel e PDF A4 retrato.
+- O relatório geral inclui os serviços filtrados pelo mês e pela busca.
+- Cada serviço na lista também tem ações **Ordem PDF** e **Ordem Excel**, que baixam somente a ordem daquele cliente. Elas usam o layout selecionado e incluem os dados do cliente, aparelho, serviço, data, valor e espaços para assinatura.
 
 No cabeçalho do site, a logo fica alinhada à esquerda e é dimensionada para telas menores.
 
