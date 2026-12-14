@@ -4,6 +4,7 @@ import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from "fireb
 import { auth, db } from "./firebase";
 import { brl, dg, fdata, hoje, mCep, mDocumento, mTel, mVal } from "./utils";
 import {
+  compartilharOrdemServicoPdf,
   gerarOrdemServicoExcel,
   gerarOrdemServicoPdf,
   gerarRelatorioExcel,
@@ -78,6 +79,7 @@ function Painel({ user }) {
   const [editId, setEditId] = useState(null);
   const [delId, setDelId] = useState(null);
   const [erro, setErro] = useState("");
+  const [aviso, setAviso] = useState("");
   const [q, setQ] = useState("");
   const [mes, setMes] = useState(hoje().slice(0, 7));
   const [gerandoRelatorio, setGerandoRelatorio] = useState("");
@@ -235,12 +237,20 @@ function Painel({ user }) {
   async function baixarOrdem(item, formato) {
     const chave = `${item.id}-${formato}`;
     setErro("");
+    setAviso("");
     setGerandoOrdem(chave);
     try {
       if (formato === "excel") await gerarOrdemServicoExcel(item, layoutRelatorio);
-      else await gerarOrdemServicoPdf(item, layoutRelatorio);
+      else if (formato === "compartilhar") {
+        const compartilhado = await compartilharOrdemServicoPdf(item, layoutRelatorio);
+        if (!compartilhado)
+          setAviso("Este navegador não compartilha PDFs diretamente. O arquivo foi baixado; compartilhe-o pelo menu de arquivos do aparelho.");
+      } else {
+        await gerarOrdemServicoPdf(item, layoutRelatorio);
+      }
     } catch (e) {
-      setErro(`Não foi possível gerar a ordem de serviço: ${e.message || "erro inesperado"}`);
+      if (e.name !== "AbortError")
+        setErro(`Não foi possível gerar a ordem de serviço: ${e.message || "erro inesperado"}`);
     } finally {
       setGerandoOrdem("");
     }
@@ -313,6 +323,7 @@ function Painel({ user }) {
           </button>
         </div>
 
+        {aviso && <p className="notice" role="status">{aviso}</p>}
         {!lista.length && <div className="empty">{itens.length ? "Nenhum serviço encontrado neste filtro." : "Nenhum serviço registrado ainda."}</div>}
         {lista.map((x) => {
           const end = [[x.rua, x.num].filter(Boolean).join(", "), x.bairro, x.cep && `CEP ${x.cep}`].filter(Boolean).join(" · ");
@@ -335,6 +346,15 @@ function Painel({ user }) {
                   disabled={Boolean(gerandoOrdem)}
                 >
                   {gerandoOrdem === `${x.id}-pdf` ? "Gerando PDF…" : "Ordem PDF"}
+                </button>
+                <button
+                  className="btn sec sm"
+                  type="button"
+                  aria-label={`Compartilhar ordem de serviço em PDF para ${x.nome}`}
+                  onClick={() => baixarOrdem(x, "compartilhar")}
+                  disabled={Boolean(gerandoOrdem)}
+                >
+                  {gerandoOrdem === `${x.id}-compartilhar` ? "Preparando PDF…" : "Compartilhar PDF"}
                 </button>
                 <button
                   className="btn sec sm"

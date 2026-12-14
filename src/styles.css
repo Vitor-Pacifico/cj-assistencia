@@ -270,6 +270,12 @@ select:focus,
     padding: 20px 0
 }
 
+.notice {
+    color: var(--mut);
+    font-size: 14px;
+    margin: 0 0 12px
+}
+
 .err {
     color: var(--dg);
     font-size: 14px;

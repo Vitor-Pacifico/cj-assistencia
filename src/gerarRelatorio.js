@@ -736,7 +736,7 @@ function criarOrdemPdf(jsPDF, item, layout, dataUrl) {
   return pdf;
 }
 
-export async function gerarOrdemServicoPdf(item, layout) {
+async function montarOrdemServicoPdf(item, layout) {
   if (layout !== "desktop" && layout !== "celular")
     throw new Error("Selecione uma versão válida da ordem de serviço.");
 
@@ -744,6 +744,33 @@ export async function gerarOrdemServicoPdf(item, layout) {
     import("jspdf"),
     carregarLogo(),
   ]);
-  const pdf = criarOrdemPdf(jsPDF, item, layout, dataUrl);
+  return criarOrdemPdf(jsPDF, item, layout, dataUrl);
+}
+
+export async function gerarOrdemServicoPdf(item, layout) {
+  const pdf = await montarOrdemServicoPdf(item, layout);
   pdf.save(nomeArquivoOrdem(item, "pdf"));
+}
+
+export async function compartilharOrdemServicoPdf(item, layout) {
+  const pdf = await montarOrdemServicoPdf(item, layout);
+  const nome = nomeArquivoOrdem(item, "pdf");
+  const blob = pdf.output("blob");
+  const arquivo = new File([blob], nome, { type: "application/pdf" });
+
+  if (
+    typeof navigator.share === "function" &&
+    typeof navigator.canShare === "function" &&
+    navigator.canShare({ files: [arquivo] })
+  ) {
+    await navigator.share({
+      files: [arquivo],
+      title: `Ordem de serviço - ${item.nome || "Cliente"}`,
+      text: `Ordem de serviço em PDF para ${item.nome || "Cliente"}`,
+    });
+    return true;
+  }
+
+  pdf.save(nome);
+  return false;
 }
